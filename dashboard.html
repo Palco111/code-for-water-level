@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Water Level Monitor</title>
+<style>
+  :root{
+    --bg:#0b1620; --panel:#101e2b; --line:#1d3245;
+    --accent:#34c3eb; --warn:#ffb454; --danger:#ff5d5d; --ok:#3ddc97;
+    --text:#eaf6ff; --muted:#7fa3bd;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI',system-ui,sans-serif;
+    background:radial-gradient(circle at top,#10222f,#060d13 70%);
+    color:var(--text); min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; padding:24px;
+  }
+  h1{font-size:1.3rem; letter-spacing:.5px; margin:4px 0 18px; color:var(--accent); font-weight:600;}
+  .wrap{display:flex; gap:36px; flex-wrap:wrap; justify-content:center; align-items:flex-start; max-width:920px;}
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:20px 24px; box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .tankBox{display:flex; flex-direction:column; align-items:center;}
+  .tank{
+    position:relative; width:140px; height:320px; border:3px solid var(--line);
+    border-radius:14px; overflow:hidden; background:#08121b;
+  }
+  .water{
+    position:absolute; bottom:0; left:0; width:100%; height:0%;
+    background:linear-gradient(180deg, #57d6ff 0%, #1f8fd1 60%, #0f5d8c 100%);
+    transition:height .4s ease;
+  }
+  .water::before{
+    content:""; position:absolute; top:-6px; left:0; width:200%; height:14px;
+    background:rgba(255,255,255,.25); border-radius:50%;
+    animation:ripple 2.4s linear infinite;
+  }
+  @keyframes ripple{ from{transform:translateX(0);} to{transform:translateX(-50%);} }
+  .pct{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:1.8rem; font-weight:700; text-shadow:0 2px 6px rgba(0,0,0,.6);
+    z-index:2;
+  }
+  .status{
+    margin-top:14px; padding:6px 18px; border-radius:20px; font-weight:700;
+    font-size:.85rem; letter-spacing:1px; background:var(--ok); color:#04261a;
+  }
+  .status.LOW{background:var(--warn); color:#3a2400;}
+  .status.HIGH{background:var(--warn); color:#3a2400;}
+  .status.FULL{background:var(--danger); color:#330000;}
+  .status.EMPTY{background:var(--muted); color:#04131c;}
+  .probeList{display:flex; flex-direction:column-reverse; gap:6px;}
+  .probeRow{
+    display:flex; align-items:center; gap:10px; font-size:.85rem; color:var(--muted);
+  }
+  .dot{
+    width:14px; height:14px; border-radius:50%; background:#1d3245;
+    border:1px solid var(--line); flex:0 0 auto;
+  }
+  .dot.on{background:var(--accent); box-shadow:0 0 8px var(--accent);}
+  .probeRow.active{color:var(--text); font-weight:600;}
+  .meta{margin-top:14px; font-size:.75rem; color:var(--muted); text-align:center;}
+  #conn{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--danger); margin-right:6px;}
+  #conn.live{background:var(--ok);}
+</style>
+</head>
+<body>
+  <h1>WATER LEVEL MONITOR &mdash; LIVE</h1>
+  <div class="wrap">
+    <div class="panel tankBox">
+      <div class="tank">
+        <div class="water" id="waterFill"><span class="pct" id="pctLabel">0%</span></div>
+      </div>
+      <div class="status" id="statusBadge">EMPTY</div>
+    </div>
+    <div class="panel">
+      <div class="probeList" id="probeList"></div>
+    </div>
+  </div>
+  <div class="meta"><span id="conn"></span><span id="connText">connecting...</span></div>
+
+<script>
+const NUM_PROBES = 12;
+const listEl = document.getElementById('probeList');
+for (let i = 0; i < NUM_PROBES; i++) {
+  const row = document.createElement('div');
+  row.className = 'probeRow';
+  row.id = 'probe-' + i;
+  row.innerHTML = '<span class="dot" id="dot-' + i + '"></span><span>LVL' + (i+1) + '</span>';
+  listEl.appendChild(row);
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/data');
+    const data = await res.json();
+    document.getElementById('pctLabel').textContent = data.percent + '%';
+    document.getElementById('waterFill').style.height = data.percent + '%';
+    const badge = document.getElementById('statusBadge');
+    badge.textContent = data.status;
+    badge.className = 'status ' + data.status;
+    data.probes.forEach((v, i) => {
+      document.getElementById('dot-' + i).classList.toggle('on', v === 1);
+      document.getElementById('probe-' + i).classList.toggle('active', v === 1);
+    });
+    document.getElementById('conn').classList.add('live');
+    document.getElementById('connText').textContent = 'live · updating every 300ms';
+  } catch (e) {
+    document.getElementById('conn').classList.remove('live');
+    document.getElementById('connText').textContent = 'connection lost, retrying...';
+  }
+}
+poll();
+setInterval(poll, 300);
+</script>
+</body>
+</html>
